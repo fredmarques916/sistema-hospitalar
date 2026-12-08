@@ -1,6 +1,8 @@
 package com.api.domain;
 
 import com.api.domain.exception.BusinessRuleException;
+import com.api.domain.exception.ProfissionalIncompativelException;
+import com.api.domain.exception.QuartoSemVagasException;
 import com.api.domain.model.Consulta;
 import com.api.domain.model.Internacao;
 import com.api.domain.model.Paciente;
@@ -51,12 +53,12 @@ class HospitalDomainRulesTests {
     }
 
     @Test
-    @DisplayName("Consulta especializada deve falhar se o médico não tiver a especialidade requerida")
+    @DisplayName("Consulta especializada deve falhar com ProfissionalIncompativelException se o médico não tiver a especialidade requerida")
     void deveRejeitarConsultaEspecializadaComMedicoIncompativel() {
         Consulta consulta = new Consulta(paciente, clinico, LocalDate.now(), LocalTime.of(10, 0), "Exame cardíaco", ModalidadeAtendimento.ESPECIALIZADA);
         consulta.setEspecialidadeRequerida("Cardiologia");
 
-        assertThrows(BusinessRuleException.class, consulta::validarRegrasModalidade);
+        assertThrows(ProfissionalIncompativelException.class, consulta::validarRegrasModalidade);
     }
 
     @Test
@@ -69,10 +71,10 @@ class HospitalDomainRulesTests {
     }
 
     @Test
-    @DisplayName("Procedimento cirúrgico exige um profissional cirurgião")
+    @DisplayName("Procedimento cirúrgico exige um profissional cirurgião e lança ProfissionalIncompativelException")
     void deveExigirCirurgiaoParaProcedimentoCirurgico() {
         Consulta procedimento = new Consulta(paciente, clinico, LocalDate.now(), LocalTime.of(8, 0), "Cirurgia", ModalidadeAtendimento.PROCEDIMENTO_CIRURGICO);
-        assertThrows(BusinessRuleException.class, procedimento::validarRegrasModalidade);
+        assertThrows(ProfissionalIncompativelException.class, procedimento::validarRegrasModalidade);
     }
 
     @Test
@@ -156,7 +158,7 @@ class HospitalDomainRulesTests {
     }
 
     @Test
-    @DisplayName("Quarto não deve permitir ocupação acima da capacidade máxima")
+    @DisplayName("Quarto não deve permitir ocupação acima da capacidade máxima e deve lançar QuartoSemVagasException")
     void quartoNaoDevePermitirOcupacaoAcimaDaCapacidade() {
         assertTrue(quartoIndividual.verificarDisponibilidade());
         quartoIndividual.adicionarOcupante();
@@ -164,7 +166,7 @@ class HospitalDomainRulesTests {
         assertFalse(quartoIndividual.verificarDisponibilidade());
         assertEquals(SituacaoQuarto.OCUPADO, quartoIndividual.getSituacao());
 
-        assertThrows(BusinessRuleException.class, quartoIndividual::adicionarOcupante);
+        assertThrows(QuartoSemVagasException.class, quartoIndividual::adicionarOcupante);
     }
 
     @Test
