@@ -7,6 +7,7 @@ import com.api.domain.functional.ProcessadorFuncional;
 import com.api.domain.model.Quarto;
 import com.api.domain.model.enums.SituacaoQuarto;
 import com.api.domain.model.enums.TipoQuarto;
+import com.api.domain.repository.InternacaoRepository;
 import com.api.domain.repository.QuartoRepository;
 import com.api.dto.request.QuartoRequest;
 import com.api.dto.response.QuartoResponse;
@@ -24,9 +25,11 @@ public class QuartoService {
             .comparing(Quarto::getNumeroIdentificacao, Comparator.nullsLast(Comparator.naturalOrder()));
 
     private final QuartoRepository quartoRepository;
+    private final InternacaoRepository internacaoRepository;
 
-    public QuartoService(QuartoRepository quartoRepository) {
+    public QuartoService(QuartoRepository quartoRepository, InternacaoRepository internacaoRepository) {
         this.quartoRepository = quartoRepository;
+        this.internacaoRepository = internacaoRepository;
     }
 
     /**
@@ -104,6 +107,7 @@ public class QuartoService {
         quarto.setAndar(request.andar());
         quarto.setCapacidadeMaxima(request.capacidadeMaxima());
         quarto.setTipoQuarto(request.tipoQuarto());
+        quarto.validarConfiguracao();
         quarto.atualizarSituacao();
 
         return QuartoResponse.from(quartoRepository.save(quarto));
@@ -127,6 +131,9 @@ public class QuartoService {
         Quarto quarto = buscarEntidadePorId(id);
         if (quarto.getQuantidadeOcupantes() > 0) {
             throw new BusinessRuleException("Não é possível excluir um quarto com pacientes internados.");
+        }
+        if (!internacaoRepository.findByQuartoId(id).isEmpty()) {
+            throw new BusinessRuleException("Não é possível excluir um quarto que possui histórico de internações registradas.");
         }
         quartoRepository.delete(quarto);
     }

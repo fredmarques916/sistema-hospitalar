@@ -48,10 +48,14 @@ public class Internacao {
         if (!quarto.verificarDisponibilidade()) {
             throw new QuartoSemVagasException("Não é possível internar o paciente: o quarto selecionado não possui vagas disponíveis.");
         }
+        LocalDateTime entradaEfetiva = dataEntrada != null ? dataEntrada : LocalDateTime.now();
+        if (dataPrevistaAlta != null && dataPrevistaAlta.isBefore(entradaEfetiva)) {
+            throw new BusinessRuleException("A data prevista de alta não pode ser anterior à data de entrada.");
+        }
         this.paciente = paciente;
         this.profissionalResponsavel = profissionalResponsavel;
         this.quarto = quarto;
-        this.dataEntrada = dataEntrada != null ? dataEntrada : LocalDateTime.now();
+        this.dataEntrada = entradaEfetiva;
         this.dataPrevistaAlta = dataPrevistaAlta;
         this.observacoes = observacoes;
         this.ativa = true;

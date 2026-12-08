@@ -6,6 +6,8 @@ import com.api.domain.functional.CriterioFiltro;
 import com.api.domain.functional.ProcessadorFuncional;
 import com.api.domain.model.ProfissionalSaude;
 import com.api.domain.model.enums.CategoriaProfissional;
+import com.api.domain.repository.ConsultaRepository;
+import com.api.domain.repository.InternacaoRepository;
 import com.api.domain.repository.ProfissionalSaudeRepository;
 import com.api.dto.request.ProfissionalSaudeRequest;
 import com.api.dto.response.ProfissionalSaudeResponse;
@@ -20,9 +22,15 @@ import java.util.List;
 public class ProfissionalSaudeService {
 
     private final ProfissionalSaudeRepository profissionalRepository;
+    private final ConsultaRepository consultaRepository;
+    private final InternacaoRepository internacaoRepository;
 
-    public ProfissionalSaudeService(ProfissionalSaudeRepository profissionalRepository) {
+    public ProfissionalSaudeService(ProfissionalSaudeRepository profissionalRepository,
+                                    ConsultaRepository consultaRepository,
+                                    InternacaoRepository internacaoRepository) {
         this.profissionalRepository = profissionalRepository;
+        this.consultaRepository = consultaRepository;
+        this.internacaoRepository = internacaoRepository;
     }
 
     public List<ProfissionalSaudeResponse> consultar(CriterioFiltro<ProfissionalSaude> criterio,
@@ -68,8 +76,8 @@ public class ProfissionalSaudeService {
                 request.telefone(),
                 request.email(),
                 request.categoria(),
-                request.especialidade(),
-                request.atuacaoCirurgica()
+                request.categoria() == CategoriaProfissional.ESPECIALISTA ? request.especialidade() : null,
+                request.categoria() == CategoriaProfissional.CIRURGIAO ? request.atuacaoCirurgica() : null
         );
 
         ProfissionalSaude salvo = profissionalRepository.save(profissional);
@@ -89,10 +97,10 @@ public class ProfissionalSaudeService {
         profissional.setRegistroProfissional(request.registroProfissional());
         profissional.setTelefone(request.telefone());
         profissional.setEmail(request.email());
+        // Define os atributos específicos antes da categoria para validar corretamente na transição
+        profissional.setEspecialidade(request.categoria() == CategoriaProfissional.ESPECIALISTA ? request.especialidade() : null);
+        profissional.setAtuacaoCirurgica(request.categoria() == CategoriaProfissional.CIRURGIAO ? request.atuacaoCirurgica() : null);
         profissional.setCategoria(request.categoria());
-        profissional.setEspecialidade(request.especialidade());
-        profissional.setAtuacaoCirurgica(request.atuacaoCirurgica());
-        profissional.validarCategoria();
 
         return ProfissionalSaudeResponse.from(profissionalRepository.save(profissional));
     }
@@ -100,7 +108,10 @@ public class ProfissionalSaudeService {
     @Transactional
     public void excluir(Long id) {
         ProfissionalSaude profissional = buscarEntidadePorId(id);
+        if (!consultaRepository.findByProfissionalId(id).isEmpty()
+                || !internacaoRepository.findByProfissionalResponsavelId(id).isEmpty()) {
+            throw new BusinessRuleException("Não é possível remover este profissional pois ele possui atendimentos ou internações vinculadas no histórico.");
+        }
         profissionalRepository.delete(profissional);
     }
 }
-

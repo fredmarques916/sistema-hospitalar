@@ -7,12 +7,15 @@ import com.api.domain.exception.QuartoSemVagasException;
 import com.api.domain.exception.ResourceNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.net.URI;
@@ -94,6 +97,42 @@ public class GlobalExceptionHandler {
             erros.put(error.getField(), error.getDefaultMessage())
         );
         problemDetail.setProperty("camposInvalidos", erros);
+        problemDetail.setProperty("timestamp", Instant.now());
+        return problemDetail;
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ProblemDetail handleMessageNotReadableException(HttpMessageNotReadableException ex) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST,
+                "Formato de dados inválido. Verifique os valores enviados (datas, horários ou opções selecionadas)."
+        );
+        problemDetail.setTitle("Requisição Inválida");
+        problemDetail.setType(URI.create("https://hospital.local/erros/requisicao-invalida"));
+        problemDetail.setProperty("timestamp", Instant.now());
+        return problemDetail;
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ProblemDetail handleTypeMismatchException(MethodArgumentTypeMismatchException ex) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST,
+                "Parâmetro inválido: '" + ex.getName() + "' com valor '" + ex.getValue() + "'."
+        );
+        problemDetail.setTitle("Parâmetro Inválido");
+        problemDetail.setType(URI.create("https://hospital.local/erros/parametro-invalido"));
+        problemDetail.setProperty("timestamp", Instant.now());
+        return problemDetail;
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ProblemDetail handleDataIntegrityViolationException(DataIntegrityViolationException ex) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+                HttpStatus.CONFLICT,
+                "Operação bloqueada por restrição de integridade dos dados (registro duplicado ou vinculado a outro histórico)."
+        );
+        problemDetail.setTitle("Conflito de Integridade");
+        problemDetail.setType(URI.create("https://hospital.local/erros/integridade"));
         problemDetail.setProperty("timestamp", Instant.now());
         return problemDetail;
     }

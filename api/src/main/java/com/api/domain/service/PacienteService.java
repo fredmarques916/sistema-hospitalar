@@ -125,6 +125,9 @@ public class PacienteService {
     @Transactional
     public void excluir(Long id) {
         Paciente paciente = buscarEntidadePorId(id);
+        if (!consultaRepository.findByPacienteId(id).isEmpty() || !internacaoRepository.findByPacienteId(id).isEmpty()) {
+            throw new BusinessRuleException("Não é possível remover este paciente pois ele possui consultas ou internações registradas no histórico médico.");
+        }
         pacienteRepository.delete(paciente);
     }
 }

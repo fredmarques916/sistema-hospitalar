@@ -157,9 +157,13 @@ public class ConsultaService {
         List<RegraValidacao<Consulta>> regrasAgendamento = List.of(
                 Consulta::validarRegrasModalidade,
                 nova -> {
-                    if (nova.getModalidade() == ModalidadeAtendimento.PROCEDIMENTO_CIRURGICO
-                            && (nova.getSalaCirurgica() == null || nova.getSalaCirurgica().isBlank())) {
-                        throw new BusinessRuleException("Procedimento cirúrgico exige a indicação da sala cirúrgica.");
+                    if (nova.getModalidade() == ModalidadeAtendimento.PROCEDIMENTO_CIRURGICO) {
+                        if (nova.getTipoCirurgia() == null || nova.getTipoCirurgia().isBlank()) {
+                            throw new BusinessRuleException("Procedimento cirúrgico exige o tipo de cirurgia.");
+                        }
+                        if (nova.getSalaCirurgica() == null || nova.getSalaCirurgica().isBlank()) {
+                            throw new BusinessRuleException("Procedimento cirúrgico exige a indicação da sala cirúrgica.");
+                        }
                     }
                 },
                 nova -> {

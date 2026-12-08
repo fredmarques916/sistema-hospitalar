@@ -38,18 +38,22 @@ public class Quarto {
     }
 
     public Quarto(Integer numeroIdentificacao, Integer andar, Integer capacidadeMaxima, TipoQuarto tipoQuarto) {
-        if (capacidadeMaxima == null || capacidadeMaxima <= 0) {
-            throw new BusinessRuleException("A capacidade máxima do quarto deve ser maior que zero.");
-        }
-        if (tipoQuarto == TipoQuarto.INDIVIDUAL && capacidadeMaxima > 1) {
-            throw new BusinessRuleException("Quarto individual deve possuir capacidade máxima de 1 paciente.");
-        }
         this.numeroIdentificacao = numeroIdentificacao;
         this.andar = andar;
         this.capacidadeMaxima = capacidadeMaxima;
         this.tipoQuarto = tipoQuarto;
         this.quantidadeOcupantes = 0;
         this.situacao = SituacaoQuarto.DISPONIVEL;
+        validarConfiguracao();
+    }
+
+    public void validarConfiguracao() {
+        if (capacidadeMaxima == null || capacidadeMaxima <= 0) {
+            throw new BusinessRuleException("A capacidade máxima do quarto deve ser maior que zero.");
+        }
+        if (tipoQuarto == TipoQuarto.INDIVIDUAL && capacidadeMaxima > 1) {
+            throw new BusinessRuleException("Quarto individual deve possuir capacidade máxima de 1 paciente.");
+        }
     }
 
     public boolean verificarDisponibilidade() {
