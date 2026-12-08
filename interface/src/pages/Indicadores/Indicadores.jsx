@@ -27,7 +27,7 @@ function Indicadores() {
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
 
-  const carregarIndicadores = useCallback(async (inicio = dataInicio, fim = dataFim) => {
+  const carregarIndicadores = useCallback(async (inicio = "", fim = "") => {
     setCarregando(true);
     setErro("");
     try {
@@ -42,11 +42,11 @@ function Indicadores() {
     } finally {
       setCarregando(false);
     }
-  }, [dataInicio, dataFim]);
+  }, []);
 
   useEffect(() => {
     carregarIndicadores("", "");
-  }, []);
+  }, [carregarIndicadores]);
 
   function handleFiltrar(e) {
     e.preventDefault();

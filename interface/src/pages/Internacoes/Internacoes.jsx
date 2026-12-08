@@ -4,7 +4,8 @@ import {
   formatTipoQuarto,
   formatCategoriaProfissional,
   formatCPF,
-  formatDataHora
+  formatDataHora,
+  agoraLocalISO
 } from "../../utils/formatters";
 
 function Internacoes() {
@@ -19,7 +20,7 @@ function Internacoes() {
   const [pacienteId, setPacienteId] = useState("");
   const [profissionalId, setProfissionalId] = useState("");
   const [quartoId, setQuartoId] = useState("");
-  const [dataEntrada, setDataEntrada] = useState(new Date().toISOString().slice(0, 16));
+  const [dataEntrada, setDataEntrada] = useState(() => agoraLocalISO());
   const [dataPrevistaAlta, setDataPrevistaAlta] = useState("");
   const [observacoes, setObservacoes] = useState("");
 
@@ -40,7 +41,10 @@ function Internacoes() {
     if (user?.cargo === "Médico Clínico") {
       setFiltroMinhas(true);
     }
-    carregarDados(user);
+  }, []);
+
+  useEffect(() => {
+    carregarDados(api.obterSessao());
   }, [filtroApenasAtivas]);
 
   const isAdmin = usuario?.cargo === "Administrador";
@@ -193,7 +197,7 @@ function Internacoes() {
                 <option value="">Selecione o paciente</option>
                 {pacientes.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.nome} (CPF: {p.cpf})
+                    {p.nome} (CPF: {formatCPF(p.cpf)})
                   </option>
                 ))}
               </select>

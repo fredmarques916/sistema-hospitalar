@@ -150,3 +150,18 @@ export function formatDataHora(dataHoraStr) {
   }
   return dataHoraStr;
 }
+
+export function hojeLocalISO() {
+  const d = new Date();
+  const ano = d.getFullYear();
+  const mes = String(d.getMonth() + 1).padStart(2, "0");
+  const dia = String(d.getDate()).padStart(2, "0");
+  return `${ano}-${mes}-${dia}`;
+}
+
+export function agoraLocalISO() {
+  const d = new Date();
+  const horas = String(d.getHours()).padStart(2, "0");
+  const minutos = String(d.getMinutes()).padStart(2, "0");
+  return `${hojeLocalISO()}T${horas}:${minutos}`;
+}

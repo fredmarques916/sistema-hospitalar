@@ -9,7 +9,8 @@ import {
   formatCategoriaProfissional,
   formatCPF,
   formatData,
-  formatHorario
+  formatHorario,
+  hojeLocalISO
 } from "../../utils/formatters";
 
 const SALAS_CIRURGICAS = [
@@ -18,6 +19,21 @@ const SALAS_CIRURGICAS = [
   "Sala Cirúrgica 03",
   "Centro Cirúrgico Principal"
 ];
+
+function isMedicoDoAtendimento(profissional, sessaoAtual) {
+  if (!profissional || !sessaoAtual) return false;
+  if (profissional.email && sessaoAtual.email && profissional.email.toLowerCase() === sessaoAtual.email.toLowerCase()) {
+    return true;
+  }
+  if (profissional.nome && sessaoAtual.nome) {
+    const pClean = profissional.nome.toLowerCase().replace(/dr(a)?\.\s*/i, "").trim();
+    const uClean = sessaoAtual.nome.toLowerCase().replace(/dr(a)?\.\s*/i, "").trim();
+    if (pClean && uClean && (pClean.includes(uClean) || uClean.includes(pClean))) {
+      return true;
+    }
+  }
+  return false;
+}
 
 function Consultas() {
   const location = useLocation();
@@ -31,7 +47,7 @@ function Consultas() {
   // Formulário de novo atendimento
   const [pacienteId, setPacienteId] = useState("");
   const [profissionalId, setProfissionalId] = useState("");
-  const [dataConsulta, setDataConsulta] = useState(new Date().toISOString().split("T")[0]);
+  const [dataConsulta, setDataConsulta] = useState(() => hojeLocalISO());
   const [horario, setHorario] = useState("09:00");
   const [motivo, setMotivo] = useState("");
   const [modalidade, setModalidade] = useState("ROTINA");
@@ -63,20 +79,7 @@ function Consultas() {
   const [acaoModal, setAcaoModal] = useState("");
   const [observacoesModal, setObservacoesModal] = useState("");
 
-  const isDoctorAttending = useCallback((profissional, sessaoAtual = usuario) => {
-    if (!profissional || !sessaoAtual) return false;
-    if (profissional.email && sessaoAtual.email && profissional.email.toLowerCase() === sessaoAtual.email.toLowerCase()) {
-      return true;
-    }
-    if (profissional.nome && sessaoAtual.nome) {
-      const pClean = profissional.nome.toLowerCase().replace(/dr(a)?\.\s*/i, "").trim();
-      const uClean = sessaoAtual.nome.toLowerCase().replace(/dr(a)?\.\s*/i, "").trim();
-      if (pClean && uClean && (pClean.includes(uClean) || uClean.includes(pClean))) {
-        return true;
-      }
-    }
-    return false;
-  }, [usuario]);
+  const isDoctorAttending = (profissional) => isMedicoDoAtendimento(profissional, usuario);
 
   // Carrega listas de apoio (pacientes e profissionais) e identifica médico logado
   useEffect(() => {
@@ -102,7 +105,7 @@ function Consultas() {
         setProfissionais(listaProfissionais || []);
 
         if (user?.cargo === "Médico Clínico") {
-          const medico = (listaProfissionais || []).find((p) => isDoctorAttending(p, user));
+          const medico = (listaProfissionais || []).find((p) => isMedicoDoAtendimento(p, user));
           if (medico) {
             setMedicoLogadoId(medico.id.toString());
             setProfissionalId(medico.id.toString());
@@ -113,7 +116,7 @@ function Consultas() {
       }
     }
     carregarBase();
-  }, [location.search, isDoctorAttending]);
+  }, [location.search]);
 
   const carregarConsultas = useCallback(async () => {
     setCarregando(true);

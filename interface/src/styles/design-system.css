@@ -274,6 +274,17 @@ body {
   color: #ffffff;
 }
 
+.ds-btn-success {
+  background: var(--success-subtle);
+  border-color: var(--success-border);
+  color: var(--success-text);
+}
+
+.ds-btn-success:hover {
+  background: var(--success);
+  color: #ffffff;
+}
+
 .ds-btn-sm {
   padding: 5px 10px;
   font-size: 0.775rem;
@@ -491,6 +502,12 @@ body {
   background: var(--warning-subtle);
   border: 1px solid var(--warning-border);
   color: var(--warning-text);
+}
+
+.ds-alert-info {
+  background: var(--primary-subtle);
+  border: 1px solid var(--primary-border);
+  color: var(--primary-hover);
 }
 
 @keyframes slide-in {

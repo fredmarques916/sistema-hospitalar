@@ -13,6 +13,7 @@ function Cadastro() {
   const [cargo, setCargo] = useState("Médico Clínico");
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState("");
+  const [sucesso, setSucesso] = useState("");
   const [usuarioLogado, setUsuarioLogado] = useState(null);
 
   useEffect(() => {
@@ -31,14 +32,19 @@ function Cadastro() {
 
     setCarregando(true);
     setErro("");
+    setSucesso("");
 
     try {
       const usuario = await api.cadastro(nome, email, senha, cargo);
-      // Se quem cadastrou for um admin criando outra conta para terceiros, ele pode optar por continuar ou logar como a nova conta
-      if (!usuarioLogado || usuarioLogado.cargo !== "Administrador") {
+      if (usuarioLogado && usuarioLogado.cargo === "Administrador") {
+        setSucesso(`Operador ${usuario.nome} (${usuario.cargo}) cadastrado com sucesso.`);
+        setNome("");
+        setEmail("");
+        setSenha("");
+      } else {
         api.salvarSessao(usuario);
+        navigate("/dashboard");
       }
-      navigate("/dashboard");
     } catch (err) {
       setErro(err.message || "Não foi possível concluir o cadastro.");
     } finally {
@@ -166,6 +172,23 @@ function Cadastro() {
               </div>
             )}
 
+            {sucesso && (
+              <div
+                style={{
+                  padding: "10px 14px",
+                  marginBottom: "18px",
+                  borderRadius: "8px",
+                  background: "#ecfdf5",
+                  border: "1px solid #a7f3d0",
+                  color: "#065f46",
+                  fontSize: "0.85rem",
+                  lineHeight: 1.4
+                }}
+              >
+                <strong>Sucesso:</strong> {sucesso}
+              </div>
+            )}
+
             {erro && (
               <div
                 style={{
@@ -262,7 +285,7 @@ function Cadastro() {
                 className="botaoPrincipal auth-btn"
                 disabled={carregando}
               >
-                {carregando ? "Cadastrando..." : "Concluir Cadastro & Entrar"}
+                {carregando ? "Cadastrando..." : isAdmin ? "Cadastrar Operador" : "Concluir Cadastro & Entrar"}
               </button>
             </form>
 
