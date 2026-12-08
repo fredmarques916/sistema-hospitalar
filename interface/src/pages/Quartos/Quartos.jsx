@@ -14,16 +14,20 @@ function Quartos() {
   const [capacidadeMaxima, setCapacidadeMaxima] = useState("2");
   const [tipoQuarto, setTipoQuarto] = useState("ENFERMARIA");
 
-  // Filtros
+  // Filtros (consultados diretamente na API)
   const [filtroTipo, setFiltroTipo] = useState("TODOS");
+  const [apenasDisponiveis, setApenasDisponiveis] = useState(false);
 
   const [mensagemSucesso, setMensagemSucesso] = useState("");
   const [mensagemErro, setMensagemErro] = useState("");
 
   useEffect(() => {
     setUsuario(api.obterSessao());
-    carregarQuartos();
   }, []);
+
+  useEffect(() => {
+    carregarQuartos();
+  }, [filtroTipo, apenasDisponiveis]);
 
   const isAdmin = usuario?.cargo === "Administrador";
   const isMedico = usuario?.cargo === "Médico Clínico";
@@ -32,7 +36,10 @@ function Quartos() {
     setCarregando(true);
     setMensagemErro("");
     try {
-      const dados = await api.getQuartos();
+      const params = new URLSearchParams();
+      if (filtroTipo !== "TODOS") params.append("tipoQuarto", filtroTipo);
+      if (apenasDisponiveis) params.append("apenasDisponiveis", "true");
+      const dados = await api.getQuartos(params.toString());
       setQuartos(dados || []);
     } catch (err) {
       setMensagemErro(err.message);
@@ -101,9 +108,7 @@ function Quartos() {
     }
   }
 
-  const quartosFiltrados = quartos.filter((q) => {
-    return filtroTipo === "TODOS" || q.tipoQuarto === filtroTipo;
-  });
+  const quartosFiltrados = quartos;
 
   const totalLeitos = quartos.reduce((acc, q) => acc + q.capacidadeMaxima, 0);
   const ocupados = quartos.reduce((acc, q) => acc + q.quantidadeOcupantes, 0);
@@ -220,7 +225,16 @@ function Quartos() {
             </span>
           </div>
 
-          <div style={{ display: "flex", gap: "10px" }}>
+          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
+            <button
+              type="button"
+              onClick={() => setApenasDisponiveis((prev) => !prev)}
+              className={`ds-btn ds-btn-sm ${apenasDisponiveis ? "ds-btn-primary" : "ds-btn-secondary"}`}
+              style={{ padding: "6px 12px", fontSize: "0.825rem" }}
+            >
+              {apenasDisponiveis ? "✓ Apenas Disponíveis para Internação" : "Filtrar Disponíveis para Internação"}
+            </button>
+
             <select
               className="ds-select"
               style={{ width: "auto", fontSize: "0.825rem", padding: "6px 10px" }}

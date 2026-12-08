@@ -46,7 +46,7 @@ async function request(endpoint, options = {}) {
   } catch (err) {
     if (err.name === "TypeError" && err.message.toLowerCase().includes("fetch")) {
       throw new Error(
-        "Não foi possível conectar ao servidor backend (http://localhost:8080). Certifique-se de que a API Spring Boot com SQLite está em execução."
+        "Não foi possível estabelecer conexão com o sistema hospitalar. Verifique se o serviço está ativo e tente novamente."
       );
     }
     throw err;
@@ -167,6 +167,12 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ observacoesAlta }),
     }),
+
+  // ==========================================
+  // INDICADORES GERENCIAIS (/indicadores)
+  // ==========================================
+  getIndicadores: (queryParams = "") =>
+    request(`/indicadores${queryParams ? "?" + queryParams : ""}`),
 
   // ==========================================
   // AUTENTICAÇÃO E SESSÃO (/auth)

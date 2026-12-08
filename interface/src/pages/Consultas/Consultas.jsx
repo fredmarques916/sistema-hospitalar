@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useLocation } from "react-router-dom";
 import { api } from "../../services/api";
 import {
@@ -12,6 +12,13 @@ import {
   formatHorario
 } from "../../utils/formatters";
 
+const SALAS_CIRURGICAS = [
+  "Sala Cirúrgica 01",
+  "Sala Cirúrgica 02",
+  "Sala Cirúrgica 03",
+  "Centro Cirúrgico Principal"
+];
+
 function Consultas() {
   const location = useLocation();
   const [consultas, setConsultas] = useState([]);
@@ -19,6 +26,7 @@ function Consultas() {
   const [profissionais, setProfissionais] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [usuario, setUsuario] = useState(null);
+  const [medicoLogadoId, setMedicoLogadoId] = useState("");
 
   // Formulário de novo atendimento
   const [pacienteId, setPacienteId] = useState("");
@@ -33,13 +41,17 @@ function Consultas() {
   const [especialidadeRequerida, setEspecialidadeRequerida] = useState("Cardiologia");
   const [prioridadeEmergencia, setPrioridadeEmergencia] = useState("MODERADA");
   const [tipoCirurgia, setTipoCirurgia] = useState("");
+  const [salaCirurgica, setSalaCirurgica] = useState(SALAS_CIRURGICAS[0]);
   const [descricaoProcedimento, setDescricaoProcedimento] = useState("");
   const [obsPreOperatorias, setObsPreOperatorias] = useState("");
 
-  // Filtros
+  // Filtros integrados à API (interfaces funcionais no backend)
   const [filtroAba, setFiltroAba] = useState("TODAS");
+  const [filtroPacienteId, setFiltroPacienteId] = useState("");
+  const [filtroProfissionalId, setFiltroProfissionalId] = useState("");
   const [filtroModalidade, setFiltroModalidade] = useState("TODAS");
   const [filtroSituacao, setFiltroSituacao] = useState("TODAS");
+  const [ordenarPorPrioridade, setOrdenarPorPrioridade] = useState(false);
 
   // Feedback e Modais
   const [mensagemSucesso, setMensagemSucesso] = useState("");
@@ -51,78 +63,103 @@ function Consultas() {
   const [acaoModal, setAcaoModal] = useState("");
   const [observacoesModal, setObservacoesModal] = useState("");
 
-  useEffect(() => {
-    const user = api.obterSessao();
-    setUsuario(user);
-    if (user?.cargo === "Médico Clínico") {
-      setFiltroAba("MINHAS");
-    }
-
-    // Suporte a query params da URL (ex: ?emergencia=true)
-    const params = new URLSearchParams(location.search);
-    if (params.get("emergencia") === "true") {
-      setFiltroAba("EMERGENCIA");
-      setModalidade("EMERGENCIA");
-    } else if (params.get("minhas") === "true") {
-      setFiltroAba("MINHAS");
-    }
-
-    carregarDados(user);
-  }, [location.search]);
-
-  async function carregarDados(userAtual) {
-    setCarregando(true);
-    setMensagemErro("");
-    try {
-      const [listaConsultas, listaPacientes, listaProfissionais] = await Promise.all([
-        api.getConsultas(),
-        api.getPacientes(),
-        api.getProfissionais()
-      ]);
-      setConsultas(listaConsultas || []);
-      setPacientes(listaPacientes || []);
-      setProfissionais(listaProfissionais || []);
-
-      // Se for médico e estiver em modalidade ROTINA, auto-seleciona ele mesmo
-      const sessao = userAtual || api.obterSessao();
-      if (sessao?.cargo === "Médico Clínico") {
-        const medico = (listaProfissionais || []).find((p) => {
-          if (p.email && sessao.email && p.email.toLowerCase() === sessao.email.toLowerCase()) return true;
-          if (p.nome && sessao.nome) {
-            const pClean = p.nome.toLowerCase().replace(/dr(a)?\.\s*/i, "").trim();
-            const uClean = sessao.nome.toLowerCase().replace(/dr(a)?\.\s*/i, "").trim();
-            if (pClean && uClean && (pClean.includes(uClean) || uClean.includes(pClean))) return true;
-          }
-          return false;
-        });
-        if (medico) {
-          setProfissionalId(medico.id.toString());
-        }
-      }
-    } catch (err) {
-      setMensagemErro(err.message);
-    } finally {
-      setCarregando(false);
-    }
-  }
-
-  const isAdmin = usuario?.cargo === "Administrador";
-  const isMedico = usuario?.cargo === "Médico Clínico";
-
-  const isDoctorAttending = (profissional) => {
-    if (!profissional || !usuario) return false;
-    if (profissional.email && usuario.email && profissional.email.toLowerCase() === usuario.email.toLowerCase()) {
+  const isDoctorAttending = useCallback((profissional, sessaoAtual = usuario) => {
+    if (!profissional || !sessaoAtual) return false;
+    if (profissional.email && sessaoAtual.email && profissional.email.toLowerCase() === sessaoAtual.email.toLowerCase()) {
       return true;
     }
-    if (profissional.nome && usuario.nome) {
+    if (profissional.nome && sessaoAtual.nome) {
       const pClean = profissional.nome.toLowerCase().replace(/dr(a)?\.\s*/i, "").trim();
-      const uClean = usuario.nome.toLowerCase().replace(/dr(a)?\.\s*/i, "").trim();
+      const uClean = sessaoAtual.nome.toLowerCase().replace(/dr(a)?\.\s*/i, "").trim();
       if (pClean && uClean && (pClean.includes(uClean) || uClean.includes(pClean))) {
         return true;
       }
     }
     return false;
-  };
+  }, [usuario]);
+
+  // Carrega listas de apoio (pacientes e profissionais) e identifica médico logado
+  useEffect(() => {
+    const user = api.obterSessao();
+    setUsuario(user);
+
+    const params = new URLSearchParams(location.search);
+    if (params.get("emergencia") === "true") {
+      setFiltroAba("EMERGENCIA");
+      setModalidade("EMERGENCIA");
+      setOrdenarPorPrioridade(true);
+    } else if (params.get("minhas") === "true" || user?.cargo === "Médico Clínico") {
+      setFiltroAba("MINHAS");
+    }
+
+    async function carregarBase() {
+      try {
+        const [listaPacientes, listaProfissionais] = await Promise.all([
+          api.getPacientes(),
+          api.getProfissionais()
+        ]);
+        setPacientes(listaPacientes || []);
+        setProfissionais(listaProfissionais || []);
+
+        if (user?.cargo === "Médico Clínico") {
+          const medico = (listaProfissionais || []).find((p) => isDoctorAttending(p, user));
+          if (medico) {
+            setMedicoLogadoId(medico.id.toString());
+            setProfissionalId(medico.id.toString());
+          }
+        }
+      } catch (err) {
+        setMensagemErro(err.message);
+      }
+    }
+    carregarBase();
+  }, [location.search, isDoctorAttending]);
+
+  const carregarConsultas = useCallback(async () => {
+    setCarregando(true);
+    setMensagemErro("");
+    try {
+      const params = new URLSearchParams();
+
+      if (filtroAba === "EMERGENCIA") {
+        params.append("modalidade", "EMERGENCIA");
+      } else if (filtroModalidade !== "TODAS") {
+        params.append("modalidade", filtroModalidade);
+      }
+
+      if (filtroSituacao !== "TODAS") {
+        params.append("situacao", filtroSituacao);
+      }
+
+      if (filtroPacienteId) {
+        params.append("pacienteId", filtroPacienteId);
+      }
+
+      if (filtroAba === "MINHAS" && medicoLogadoId) {
+        params.append("profissionalId", medicoLogadoId);
+      } else if (filtroProfissionalId) {
+        params.append("profissionalId", filtroProfissionalId);
+      }
+
+      if (ordenarPorPrioridade || filtroAba === "EMERGENCIA") {
+        params.append("ordenarPorPrioridade", "true");
+      }
+
+      const listaConsultas = await api.getConsultas(params.toString());
+      setConsultas(listaConsultas || []);
+    } catch (err) {
+      setMensagemErro(err.message);
+    } finally {
+      setCarregando(false);
+    }
+  }, [filtroAba, filtroModalidade, filtroSituacao, filtroPacienteId, filtroProfissionalId, medicoLogadoId, ordenarPorPrioridade]);
+
+  useEffect(() => {
+    carregarConsultas();
+  }, [carregarConsultas]);
+
+  const isAdmin = usuario?.cargo === "Administrador";
+  const isMedico = usuario?.cargo === "Médico Clínico";
 
   // Filtra médicos no dropdown de acordo com a modalidade
   const profissionaisDisponiveis = profissionais.filter((p) => {
@@ -147,6 +184,7 @@ function Consultas() {
       especialidadeRequerida: modalidade === "ESPECIALIZADA" ? especialidadeRequerida : null,
       prioridadeEmergencia: modalidade === "EMERGENCIA" ? prioridadeEmergencia : null,
       tipoCirurgia: modalidade === "PROCEDIMENTO_CIRURGICO" ? tipoCirurgia : null,
+      salaCirurgica: modalidade === "PROCEDIMENTO_CIRURGICO" ? salaCirurgica : null,
       descricaoProcedimento: modalidade === "PROCEDIMENTO_CIRURGICO" ? descricaoProcedimento : null,
       observacoesPreOperatorias: modalidade === "PROCEDIMENTO_CIRURGICO" ? obsPreOperatorias : null
     };
@@ -154,11 +192,12 @@ function Consultas() {
     try {
       const nova = await api.createConsulta(payload);
       setMensagemSucesso(`Atendimento para ${nova.paciente?.nome || "paciente"} agendado com sucesso.`);
-      setConsultas([nova, ...consultas]);
       setMotivo("");
       setObservacoes("");
       setTipoCirurgia("");
       setDescricaoProcedimento("");
+      setObsPreOperatorias("");
+      await carregarConsultas();
     } catch (err) {
       setMensagemErro(err.message);
     }
@@ -177,14 +216,14 @@ function Consultas() {
     setMensagemErro("");
 
     try {
-      const atualizada = await api.patchConsultaSituacao(
+      await api.patchConsultaSituacao(
         consultaSelecionada.id,
         acaoModal,
         observacoesModal
       );
       setMensagemSucesso(`Situação do atendimento atualizada para "${formatSituacaoConsulta(acaoModal)}" com sucesso.`);
-      setConsultas(consultas.map((c) => (c.id === atualizada.id ? atualizada : c)));
       setModalAberto(false);
+      await carregarConsultas();
     } catch (err) {
       setMensagemErro(err.message);
       setModalAberto(false);
@@ -195,9 +234,9 @@ function Consultas() {
     setMensagemSucesso("");
     setMensagemErro("");
     try {
-      const atualizada = await api.patchConsultaSituacao(id, novaSituacao);
+      await api.patchConsultaSituacao(id, novaSituacao);
       setMensagemSucesso(`Situação atualizada para "${formatSituacaoConsulta(novaSituacao)}" com sucesso.`);
-      setConsultas(consultas.map((c) => (c.id === id ? atualizada : c)));
+      await carregarConsultas();
     } catch (err) {
       setMensagemErro(err.message);
     }
@@ -214,22 +253,20 @@ function Consultas() {
     try {
       await api.deleteConsulta(id);
       setMensagemSucesso("Atendimento removido com sucesso.");
-      setConsultas(consultas.filter((c) => c.id !== id));
+      await carregarConsultas();
     } catch (err) {
       setMensagemErro(err.message);
     }
   }
 
-  const totalMinhas = consultas.filter((c) => isDoctorAttending(c.profissional)).length;
-  const totalEmergencias = consultas.filter((c) => c.modalidade === "EMERGENCIA").length;
-
-  const consultasFiltradas = consultas.filter((c) => {
-    if (filtroAba === "MINHAS" && !isDoctorAttending(c.profissional)) return false;
-    if (filtroAba === "EMERGENCIA" && c.modalidade !== "EMERGENCIA") return false;
-    const matchModalidade = filtroModalidade === "TODAS" || c.modalidade === filtroModalidade;
-    const matchSituacao = filtroSituacao === "TODAS" || c.situacao === filtroSituacao;
-    return matchModalidade && matchSituacao;
-  });
+  function limparFiltros() {
+    setFiltroAba(isMedico ? "MINHAS" : "TODAS");
+    setFiltroPacienteId("");
+    setFiltroProfissionalId("");
+    setFiltroModalidade("TODAS");
+    setFiltroSituacao("TODAS");
+    setOrdenarPorPrioridade(false);
+  }
 
   return (
     <div>
@@ -265,9 +302,8 @@ function Consultas() {
                 onChange={(e) => {
                   const novaModalidade = e.target.value;
                   setModalidade(novaModalidade);
-                  if (novaModalidade === "ROTINA" && isMedico) {
-                    const medico = profissionais.find((p) => isDoctorAttending(p));
-                    if (medico) setProfissionalId(medico.id.toString());
+                  if (novaModalidade === "ROTINA" && isMedico && medicoLogadoId) {
+                    setProfissionalId(medicoLogadoId);
                   } else {
                     setProfissionalId("");
                   }
@@ -410,6 +446,21 @@ function Consultas() {
                   />
                 </div>
                 <div className="ds-field">
+                  <label className="ds-label">Sala Cirúrgica *</label>
+                  <select
+                    className="ds-select"
+                    value={salaCirurgica}
+                    onChange={(e) => setSalaCirurgica(e.target.value)}
+                    required
+                  >
+                    {SALAS_CIRURGICAS.map((sala) => (
+                      <option key={sala} value={sala}>
+                        {sala}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="ds-field">
                   <label className="ds-label">Descrição do Procedimento *</label>
                   <input
                     className="ds-input"
@@ -453,47 +504,103 @@ function Consultas() {
         </form>
       </div>
 
-      {/* Lista com Abas e Filtros Contextuais */}
+      {/* Lista com Abas e Filtros Combináveis */}
       <div className="ds-card">
         <div className="ds-card-header" style={{ flexWrap: "wrap", gap: "12px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-            <div className="ds-card-title">Fila de Atendimentos</div>
-            <div style={{ display: "flex", gap: "6px" }}>
+            <div className="ds-card-title">
+              Fila de Atendimentos
+              <span className="ds-badge" style={{ marginLeft: "8px", background: "#f1f5f9", color: "#475569" }}>
+                {consultas.length}
+              </span>
+            </div>
+            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
               {isMedico && (
                 <button
                   type="button"
-                  onClick={() => setFiltroAba("MINHAS")}
+                  onClick={() => {
+                    setFiltroAba("MINHAS");
+                    setFiltroProfissionalId("");
+                    setOrdenarPorPrioridade(false);
+                  }}
                   className={`ds-btn ds-btn-sm ${filtroAba === "MINHAS" ? "ds-btn-primary" : "ds-btn-secondary"}`}
                   style={{ padding: "4px 10px", fontSize: "0.8rem" }}
                 >
-                  Meus Atendimentos ({totalMinhas})
+                  Meus Atendimentos
                 </button>
               )}
               <button
                 type="button"
-                onClick={() => setFiltroAba("EMERGENCIA")}
+                onClick={() => {
+                  setFiltroAba("EMERGENCIA");
+                  setFiltroModalidade("EMERGENCIA");
+                  setOrdenarPorPrioridade(true);
+                }}
                 className={`ds-btn ds-btn-sm ${filtroAba === "EMERGENCIA" ? "ds-btn-primary" : "ds-btn-secondary"}`}
                 style={{ padding: "4px 10px", fontSize: "0.8rem" }}
               >
-                Pronto-Socorro / Urgência ({totalEmergencias})
+                Pronto-Socorro (Por Prioridade)
               </button>
               <button
                 type="button"
-                onClick={() => setFiltroAba("TODAS")}
+                onClick={() => {
+                  setFiltroAba("TODAS");
+                  if (filtroModalidade === "EMERGENCIA") setFiltroModalidade("TODAS");
+                }}
                 className={`ds-btn ds-btn-sm ${filtroAba === "TODAS" ? "ds-btn-primary" : "ds-btn-secondary"}`}
                 style={{ padding: "4px 10px", fontSize: "0.8rem" }}
               >
-                Todos ({consultas.length})
+                Todos
               </button>
             </div>
           </div>
 
-          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+            <select
+              className="ds-select"
+              style={{ width: "auto", fontSize: "0.825rem", padding: "6px 10px" }}
+              value={filtroPacienteId}
+              onChange={(e) => setFiltroPacienteId(e.target.value)}
+              aria-label="Filtrar por paciente"
+            >
+              <option value="">Todos os Pacientes</option>
+              {pacientes.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.nome}
+                </option>
+              ))}
+            </select>
+
+            <select
+              className="ds-select"
+              style={{ width: "auto", fontSize: "0.825rem", padding: "6px 10px" }}
+              value={filtroAba === "MINHAS" ? medicoLogadoId : filtroProfissionalId}
+              onChange={(e) => {
+                setFiltroAba("TODAS");
+                setFiltroProfissionalId(e.target.value);
+              }}
+              aria-label="Filtrar por profissional responsável"
+            >
+              <option value="">Todos os Profissionais</option>
+              {profissionais.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.nome}
+                </option>
+              ))}
+            </select>
+
             <select
               className="ds-select"
               style={{ width: "auto", fontSize: "0.825rem", padding: "6px 10px" }}
               value={filtroModalidade}
-              onChange={(e) => setFiltroModalidade(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setFiltroModalidade(val);
+                if (val !== "EMERGENCIA" && filtroAba === "EMERGENCIA") {
+                  setFiltroAba("TODAS");
+                }
+              }}
+              aria-label="Filtrar por modalidade"
             >
               <option value="TODAS">Todas Modalidades</option>
               <option value="ROTINA">Rotina</option>
@@ -507,6 +614,7 @@ function Consultas() {
               style={{ width: "auto", fontSize: "0.825rem", padding: "6px 10px" }}
               value={filtroSituacao}
               onChange={(e) => setFiltroSituacao(e.target.value)}
+              aria-label="Filtrar por situação"
             >
               <option value="TODAS">Todas Situações</option>
               <option value="AGENDADA">Agendada</option>
@@ -516,6 +624,25 @@ function Consultas() {
               <option value="CANCELADA">Cancelada</option>
               <option value="NAO_COMPARECEU">Não compareceu</option>
             </select>
+
+            <button
+              type="button"
+              onClick={() => setOrdenarPorPrioridade((prev) => !prev)}
+              className={`ds-btn ds-btn-sm ${ordenarPorPrioridade || filtroAba === "EMERGENCIA" ? "ds-btn-primary" : "ds-btn-secondary"}`}
+              style={{ padding: "6px 10px", fontSize: "0.8rem" }}
+              title="Ordena atendimentos de emergência da prioridade Crítica para Baixa"
+            >
+              {ordenarPorPrioridade || filtroAba === "EMERGENCIA" ? "✓ Prioridade" : "Ordenar Prioridade"}
+            </button>
+
+            <button
+              type="button"
+              onClick={limparFiltros}
+              className="ds-btn ds-btn-sm ds-btn-secondary"
+              style={{ padding: "6px 10px", fontSize: "0.8rem" }}
+            >
+              Limpar
+            </button>
           </div>
         </div>
 
@@ -537,16 +664,16 @@ function Consultas() {
                 </tr>
               </thead>
               <tbody>
-                {consultasFiltradas.length === 0 ? (
+                {consultas.length === 0 ? (
                   <tr>
                     <td colSpan="6" style={{ textAlign: "center", padding: "36px", color: "var(--text-muted)" }}>
                       {filtroAba === "MINHAS"
                         ? "Você não possui atendimentos atribuídos com os filtros atuais."
-                        : "Nenhum atendimento encontrado."}
+                        : "Nenhum atendimento encontrado com os critérios selecionados."}
                     </td>
                   </tr>
                 ) : (
-                  consultasFiltradas.map((c) => {
+                  consultas.map((c) => {
                     const badgeClass = `badge-${c.situacao?.toLowerCase().replace("_", "-")}`;
                     const eDoMedico = isDoctorAttending(c.profissional);
 
@@ -558,6 +685,7 @@ function Consultas() {
                           {c.tipoCirurgia && (
                             <div style={{ fontSize: "0.75rem", color: "var(--primary)", marginTop: "2px" }}>
                               Cirurgia: {c.tipoCirurgia}
+                              {c.salaCirurgica ? ` • ${c.salaCirurgica}` : ""}
                             </div>
                           )}
                         </td>
@@ -566,7 +694,8 @@ function Consultas() {
                             {c.profissional?.nome} {eDoMedico && "(Você)"}
                           </div>
                           <div style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
-                            {formatCategoriaProfissional(c.profissional?.categoria)} {c.especialidadeRequerida ? `(${c.especialidadeRequerida})` : ""}
+                            {formatCategoriaProfissional(c.profissional?.categoria)}{" "}
+                            {c.especialidadeRequerida ? `(${c.especialidadeRequerida})` : ""}
                           </div>
                         </td>
                         <td>
@@ -578,16 +707,30 @@ function Consultas() {
                               className="ds-badge"
                               style={{
                                 marginLeft: "6px",
-                                background: c.prioridadeEmergencia === "CRITICA" ? "#fee2e2" : "#fef3c7",
-                                color: c.prioridadeEmergencia === "CRITICA" ? "#dc2626" : "#b45309"
+                                background:
+                                  c.prioridadeEmergencia === "CRITICA"
+                                    ? "#fee2e2"
+                                    : c.prioridadeEmergencia === "ALTA"
+                                    ? "#ffedd5"
+                                    : c.prioridadeEmergencia === "MODERADA"
+                                    ? "#fef3c7"
+                                    : "#ecfdf5",
+                                color:
+                                  c.prioridadeEmergencia === "CRITICA"
+                                    ? "#dc2626"
+                                    : c.prioridadeEmergencia === "ALTA"
+                                    ? "#c2410c"
+                                    : c.prioridadeEmergencia === "MODERADA"
+                                    ? "#b45309"
+                                    : "#047857"
                               }}
                             >
                               {formatPrioridadeEmergencia(c.prioridadeEmergencia)}
                             </span>
                           )}
-                          {c.statusProcedimento && (
+                          {c.situacaoProcedimento && (
                             <div style={{ fontSize: "0.72rem", color: "var(--text-muted)", marginTop: "4px" }}>
-                              {formatSituacaoProcedimento(c.statusProcedimento)}
+                              {formatSituacaoProcedimento(c.situacaoProcedimento)}
                             </div>
                           )}
                         </td>
@@ -601,7 +744,7 @@ function Consultas() {
                           </span>
                         </td>
                         <td>
-                          <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+                          <div style={{ display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
                             {c.situacao === "AGENDADA" && (
                               <button
                                 className="ds-btn ds-btn-sm ds-btn-secondary"

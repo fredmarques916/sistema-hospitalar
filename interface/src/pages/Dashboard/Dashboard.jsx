@@ -119,9 +119,15 @@ function Dashboard() {
               <Link to="/dashboard/internacoes" className="ds-btn ds-btn-secondary">
                 + Prescrever Internação
               </Link>
+              <Link to="/dashboard/indicadores" className="ds-btn ds-btn-secondary">
+                Ver Indicadores
+              </Link>
             </>
           ) : (
             <>
+              <Link to="/dashboard/indicadores" className="ds-btn ds-btn-secondary">
+                Indicadores Gerenciais
+              </Link>
               <Link to="/dashboard/profissionais" className="ds-btn ds-btn-secondary">
                 + Cadastrar Médico
               </Link>
@@ -138,7 +144,7 @@ function Dashboard() {
 
       {erroConexao && (
         <div className="ds-alert ds-alert-danger">
-          <strong>Aviso de Comunicação:</strong> Não foi possível sincronizar os dados da unidade. Verifique se o servidor backend está em execução.
+          <strong>Aviso de Comunicação:</strong> Não foi possível sincronizar os dados da unidade no momento.
         </div>
       )}
 
@@ -157,7 +163,7 @@ function Dashboard() {
             </div>
           </div>
           <Link
-            to="/dashboard/consultas"
+            to="/dashboard/consultas?emergencia=true"
             className="ds-btn ds-btn-sm"
             style={{ background: "#991b1b", color: "#fff", textDecoration: "none" }}
           >
