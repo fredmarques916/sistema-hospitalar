@@ -96,6 +96,9 @@ public class QuartoService {
             throw new BusinessRuleException("A nova capacidade máxima (" + request.capacidadeMaxima()
                     + ") não pode ser menor que o número atual de pacientes internados (" + quarto.getQuantidadeOcupantes() + ").");
         }
+        if (request.tipoQuarto() == TipoQuarto.INDIVIDUAL && request.capacidadeMaxima() > 1) {
+            throw new BusinessRuleException("Quarto individual deve possuir capacidade máxima de 1 paciente.");
+        }
 
         quarto.setNumeroIdentificacao(request.numeroIdentificacao());
         quarto.setAndar(request.andar());
