@@ -10,6 +10,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -136,5 +137,21 @@ class HospitalEndpointsIntegrationTests {
                 .andExpect(jsonPath("$.consultas").isArray())
                 .andExpect(jsonPath("$.internacoes").isArray())
                 .andExpect(jsonPath("$.informacoesRelevantes").isArray());
+    }
+
+    @Test
+    @DisplayName("DELETE /pacientes/1 com histórico médico deve retornar 422 preservando integridade")
+    void deveBloquearExclusaoDePacienteComHistorico() throws Exception {
+        mockMvc.perform(delete("/pacientes/1"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").isString());
+    }
+
+    @Test
+    @DisplayName("GET /consultas com parâmetro de enum inválido deve retornar 400 ProblemDetail")
+    void deveRetornarBadRequestParaParametroInvalido() throws Exception {
+        mockMvc.perform(get("/consultas?situacao=INEXISTENTE"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Parâmetro Inválido"));
     }
 }

@@ -182,4 +182,24 @@ class HospitalDomainRulesTests {
         assertEquals(0, quartoIndividual.getQuantidadeOcupantes());
         assertEquals(SituacaoQuarto.DISPONIVEL, quartoIndividual.getSituacao());
     }
+
+    @Test
+    @DisplayName("Internação não deve aceitar data prevista de alta anterior à data de entrada")
+    void internacaoNaoDeveAceitarPrevisaoAltaAnteriorAEntrada() {
+        LocalDateTime entrada = LocalDateTime.of(2026, 12, 10, 14, 0);
+        LocalDateTime altaInvalida = LocalDateTime.of(2026, 12, 9, 10, 0);
+
+        assertThrows(BusinessRuleException.class, () ->
+            new Internacao(paciente, clinico, quartoIndividual, entrada, altaInvalida, "Teste")
+        );
+    }
+
+    @Test
+    @DisplayName("Quarto individual não deve permitir capacidade máxima maior que 1 mesmo ao validar configuração")
+    void quartoIndividualNaoDevePermitirCapacidadeMaiorQueUm() {
+        Quarto enfermaria = new Quarto(202, 2, 4, TipoQuarto.ENFERMARIA);
+        enfermaria.setTipoQuarto(TipoQuarto.INDIVIDUAL);
+
+        assertThrows(BusinessRuleException.class, enfermaria::validarConfiguracao);
+    }
 }

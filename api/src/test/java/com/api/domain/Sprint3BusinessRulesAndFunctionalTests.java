@@ -85,7 +85,7 @@ class Sprint3BusinessRulesAndFunctionalTests {
     void setUp() {
         consultaService = new ConsultaService(consultaRepository, pacienteService, profissionalService);
         internacaoService = new InternacaoService(internacaoRepository, pacienteService, profissionalService, quartoServiceMock, quartoRepository);
-        quartoService = new QuartoService(quartoRepository);
+        quartoService = new QuartoService(quartoRepository, internacaoRepository);
         indicadoresService = new IndicadoresService(consultaRepository, quartoRepository, profissionalRepository);
 
         paciente1 = new Paciente("Maria da Silva", "111.222.333-44", LocalDate.of(1985, 4, 12), "31987654321", "Rua A", "maria@test.com");
