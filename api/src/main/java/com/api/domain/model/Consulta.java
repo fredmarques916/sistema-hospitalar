@@ -1,8 +1,10 @@
 package com.api.domain.model;
 
 import com.api.domain.exception.BusinessRuleException;
+import com.api.domain.exception.ProfissionalIncompativelException;
 import com.api.domain.model.enums.*;
 import jakarta.persistence.*;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -60,6 +62,9 @@ public class Consulta {
     @Column(name = "tipo_cirurgia", length = 100)
     private String tipoCirurgia;
 
+    @Column(name = "sala_cirurgica", length = 80)
+    private String salaCirurgica;
+
     @Column(name = "descricao_procedimento", length = 500)
     private String descricaoProcedimento;
 
@@ -109,15 +114,53 @@ public class Consulta {
                 throw new BusinessRuleException("Consulta especializada exige a definição da especialidade requerida.");
             }
             if (profissional == null || !profissional.isCompativelComEspecialidade(especialidadeRequerida)) {
-                String espMedico = (profissional != null) ? profissional.getEspecialidade() : "Nenhum";
-                throw new BusinessRuleException("O profissional selecionado (" + (profissional != null ? profissional.getNome() : "") 
+                String espMedico = (profissional != null && profissional.getEspecialidade() != null)
+                        ? profissional.getEspecialidade()
+                        : "Não informada";
+                throw new ProfissionalIncompativelException("O profissional selecionado (" + (profissional != null ? profissional.getNome() : "Nenhum")
                         + " - " + espMedico + ") não possui a especialidade compatível com a solicitada: " + especialidadeRequerida);
             }
         } else if (modalidade == ModalidadeAtendimento.PROCEDIMENTO_CIRURGICO) {
             if (profissional == null || !profissional.isCirurgiao()) {
-                throw new BusinessRuleException("Procedimento cirúrgico exige um profissional cirurgião responsável habilitado.");
+                throw new ProfissionalIncompativelException("Procedimento cirúrgico exige um profissional cirurgião responsável habilitado.");
             }
         }
+    }
+
+    public boolean isAtivaParaAgenda() {
+        return this.situacao != SituacaoConsulta.CANCELADA && this.situacao != SituacaoConsulta.NAO_COMPARECEU;
+    }
+
+    public LocalDateTime obterInicioPrevisto() {
+        if (this.dataHoraPrevista != null) {
+            return this.dataHoraPrevista;
+        }
+        if (this.dataConsulta != null && this.horario != null) {
+            return LocalDateTime.of(this.dataConsulta, this.horario);
+        }
+        return null;
+    }
+
+    public boolean conflitaPeriodoCirurgicoCom(Consulta outra) {
+        if (outra == null
+                || this.modalidade != ModalidadeAtendimento.PROCEDIMENTO_CIRURGICO
+                || outra.modalidade != ModalidadeAtendimento.PROCEDIMENTO_CIRURGICO) {
+            return false;
+        }
+        if (this.salaCirurgica == null || this.salaCirurgica.isBlank()
+                || outra.salaCirurgica == null || outra.salaCirurgica.isBlank()) {
+            return false;
+        }
+        if (!this.salaCirurgica.trim().equalsIgnoreCase(outra.salaCirurgica.trim())) {
+            return false;
+        }
+        LocalDateTime inicioAtual = this.obterInicioPrevisto();
+        LocalDateTime inicioOutro = outra.obterInicioPrevisto();
+        if (inicioAtual == null || inicioOutro == null) {
+            return false;
+        }
+        long diferencaMinutos = Math.abs(Duration.between(inicioAtual, inicioOutro).toMinutes());
+        return diferencaMinutos < 60;
     }
 
     public void confirmar() {
@@ -302,6 +345,14 @@ public class Consulta {
 
     public void setTipoCirurgia(String tipoCirurgia) {
         this.tipoCirurgia = tipoCirurgia;
+    }
+
+    public String getSalaCirurgica() {
+        return salaCirurgica;
+    }
+
+    public void setSalaCirurgica(String salaCirurgica) {
+        this.salaCirurgica = salaCirurgica;
     }
 
     public String getDescricaoProcedimento() {

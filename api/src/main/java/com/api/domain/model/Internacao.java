@@ -1,6 +1,7 @@
 package com.api.domain.model;
 
 import com.api.domain.exception.BusinessRuleException;
+import com.api.domain.exception.QuartoSemVagasException;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
@@ -45,7 +46,7 @@ public class Internacao {
     public Internacao(Paciente paciente, ProfissionalSaude profissionalResponsavel, Quarto quarto,
                       LocalDateTime dataEntrada, LocalDateTime dataPrevistaAlta, String observacoes) {
         if (!quarto.verificarDisponibilidade()) {
-            throw new BusinessRuleException("Não é possível internar o paciente: o quarto selecionado não possui vagas disponíveis.");
+            throw new QuartoSemVagasException("Não é possível internar o paciente: o quarto selecionado não possui vagas disponíveis.");
         }
         this.paciente = paciente;
         this.profissionalResponsavel = profissionalResponsavel;

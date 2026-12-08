@@ -31,9 +31,23 @@ public class ConsultaController {
             @RequestParam(required = false) SituacaoConsulta situacao,
             @RequestParam(required = false) ModalidadeAtendimento modalidade,
             @RequestParam(required = false) Long pacienteId,
+            @RequestParam(required = false) Long profissionalId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataConsulta,
-            @RequestParam(required = false) StatusEmergencia statusEmergencia) {
-        return ResponseEntity.ok(consultaService.listarTodas(situacao, modalidade, pacienteId, dataConsulta, statusEmergencia));
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim,
+            @RequestParam(required = false) StatusEmergencia statusEmergencia,
+            @RequestParam(required = false, defaultValue = "false") Boolean ordenarPorPrioridade) {
+        return ResponseEntity.ok(consultaService.listarTodas(
+                situacao,
+                modalidade,
+                pacienteId,
+                profissionalId,
+                dataConsulta,
+                dataInicio,
+                dataFim,
+                statusEmergencia,
+                ordenarPorPrioridade
+        ));
     }
 
     @GetMapping("/{id}")
@@ -60,4 +74,3 @@ public class ConsultaController {
         return ResponseEntity.noContent().build();
     }
 }
-

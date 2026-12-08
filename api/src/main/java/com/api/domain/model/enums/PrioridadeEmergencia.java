@@ -1,9 +1,18 @@
 package com.api.domain.model.enums;
 
 public enum PrioridadeEmergencia {
-    BAIXA,
-    MODERADA,
-    ALTA,
-    CRITICA
-}
+    BAIXA(1),
+    MODERADA(2),
+    ALTA(3),
+    CRITICA(4);
 
+    private final int nivel;
+
+    PrioridadeEmergencia(int nivel) {
+        this.nivel = nivel;
+    }
+
+    public int getNivel() {
+        return nivel;
+    }
+}

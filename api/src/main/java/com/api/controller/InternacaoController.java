@@ -24,8 +24,9 @@ public class InternacaoController {
     @GetMapping
     public ResponseEntity<List<InternacaoResponse>> listarTodas(
             @RequestParam(required = false) Boolean apenasAtivas,
-            @RequestParam(required = false) Long pacienteId) {
-        return ResponseEntity.ok(internacaoService.listarTodas(apenasAtivas, pacienteId));
+            @RequestParam(required = false) Long pacienteId,
+            @RequestParam(required = false) Long profissionalId) {
+        return ResponseEntity.ok(internacaoService.listarTodas(apenasAtivas, pacienteId, profissionalId));
     }
 
     @GetMapping("/{id}")
@@ -45,4 +46,3 @@ public class InternacaoController {
         return ResponseEntity.ok(internacaoService.registrarAlta(id, request));
     }
 }
-

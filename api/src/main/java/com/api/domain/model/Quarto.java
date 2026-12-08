@@ -1,6 +1,7 @@
 package com.api.domain.model;
 
 import com.api.domain.exception.BusinessRuleException;
+import com.api.domain.exception.QuartoSemVagasException;
 import com.api.domain.model.enums.SituacaoQuarto;
 import com.api.domain.model.enums.TipoQuarto;
 import jakarta.persistence.*;
@@ -57,7 +58,7 @@ public class Quarto {
 
     public void adicionarOcupante() {
         if (!verificarDisponibilidade()) {
-            throw new BusinessRuleException("Quarto não está disponível para nova ocupação. Capacidade máxima (" 
+            throw new QuartoSemVagasException("Quarto não está disponível para nova ocupação. Capacidade máxima ("
                     + capacidadeMaxima + ") atingida ou em manutenção.");
         }
         this.quantidadeOcupantes++;
