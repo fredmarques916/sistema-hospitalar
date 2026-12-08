@@ -10,7 +10,8 @@ Este projeto é uma solução full-stack para gestão de atendimentos, internaç
 
 ## 📋 Sumário
 - [Arquitetura e Tecnologias](#-arquitetura-e-tecnologias)
-- [Regras de Negócio da Sprint 2](#-regras-de-negócio-da-sprint-2)
+- [Justificativa Técnica da Persistência de Dados](#-justificativa-técnica-da-persistência-de-dados)
+- [Regras de Negócio](#-regras-de-negócio)
 - [Endpoints da API REST](#-endpoints-da-api-rest)
 - [Estrutura do Projeto](#-estrutura-do-projeto)
 - [Como Executar o Backend](#-como-executar-o-backend)
@@ -40,7 +41,17 @@ Este projeto é uma solução full-stack para gestão de atendimentos, internaç
 
 ---
 
-## 🩺 Regras de Negócio da Sprint 2
+## 🗄 Justificativa Técnica da Persistência de Dados
+
+A persistência do sistema foi implementada utilizando um **banco de dados relacional (SQLite 3)** integrado via **Spring Data JPA / Hibernate**:
+
+1. **Adequação ao Modelo Relacional**: O domínio hospitalar possui relacionamentos estruturados e fortemente acoplados (`Paciente`, `ProfissionalSaude`, `Consulta`, `Internacao`, `Quarto` e `Usuario`), nos quais a integridade referencial, chaves estrangeiras e restrições de unicidade (`CPF`, `CRM`, número do quarto e e-mail) são essenciais para impedir inconsistências clínicas e administrativas.
+2. **Garantia de Consistência Transacional (ACID)**: Operações críticas — como alocar um paciente em um quarto respeitando a capacidade máxima, liberar o leito na alta hospitalar e impedir conflitos simultâneos de agenda ou sala cirúrgica — dependem de transações atômicas (`@Transactional`), nativamente suportadas por bancos relacionais.
+3. **Escolha do SQLite e Portabilidade**: O SQLite foi escolhido como SGBD relacional embarcado por persistir todos os dados em um único arquivo local (`api/hospital.db`), eliminando a necessidade de provisionar servidores externos ou contêineres para execução e avaliação local do sistema. Como todo o acesso a dados é abstraído pelo **Spring Data JPA**, o projeto mantém portabilidade direta para **PostgreSQL** ou **MySQL** em ambiente de produção apenas substituindo o driver JDBC e o dialeto em `application.properties`, sem alterações nas regras de negócio.
+
+---
+
+## 🩺 Regras de Negócio
 
 ### 1. Categorias de Profissionais da Saúde
 - **Médico Clínico Geral**: Realiza consultas de rotina, avaliações iniciais e pode encaminhar pacientes para atendimento especializado.
@@ -96,6 +107,7 @@ A API roda por padrão na porta `8080` com CORS liberado para o frontend (`http:
 | `POST` | `/auth/login` | Autentica usuário com e-mail e senha no SQLite |
 | `POST` | `/auth/cadastro` | Cadastra novo operador/médico com senha hasheada |
 | `GET` | `/pacientes` | Lista todos os pacientes |
+| `GET` | `/pacientes/{id}/historico` | Retorna o histórico médico consolidado do paciente (consultas, internações e observações) |
 | `POST` | `/pacientes` | Cadastra novo paciente |
 | `GET` | `/profissionais` | Lista profissionais (suporta `?categoria=` e `?especialidade=`) |
 | `POST` | `/profissionais` | Cadastra novo profissional |
@@ -204,7 +216,7 @@ cd api
 .\mvnw.cmd test
 ```
 
-O comando executará **39 testes automatizados** cobrindo:
+O comando executará **40 testes automatizados** cobrindo:
 - Validação de especialidade para consultas especializadas e exigência de cirurgião (`ProfissionalIncompativelException`).
 - Verificação de disponibilidade do profissional, impedimento de atendimentos simultâneos para o mesmo paciente e conflito de sala cirúrgica (`AtendimentoIndisponivelException`).
 - Bloqueio de conclusão de cirurgia não iniciada e de regressão de estados em consultas concluídas/canceladas/faltas.
