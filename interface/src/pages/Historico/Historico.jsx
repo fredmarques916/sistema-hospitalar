@@ -165,7 +165,8 @@ function Historico() {
 
                     {c.tipoCirurgia && (
                       <div style={{ fontSize: "0.825rem", color: "var(--surgery-text)", marginTop: "4px" }}>
-                        ⚕️ Procedimento Cirúrgico: <strong>{c.tipoCirurgia}</strong> &bull; {c.descricaoProcedimento}
+                        ⚕️ Procedimento Cirúrgico: <strong>{c.tipoCirurgia}</strong>
+                        {c.salaCirurgica ? ` (${c.salaCirurgica})` : ""} &bull; {c.descricaoProcedimento}
                       </div>
                     )}
 

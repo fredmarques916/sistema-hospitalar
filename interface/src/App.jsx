@@ -11,6 +11,7 @@ import Consultas from "./pages/Consultas/Consultas";
 import Internacoes from "./pages/Internacoes/Internacoes";
 import Quartos from "./pages/Quartos/Quartos";
 import Historico from "./pages/Historico/Historico";
+import Indicadores from "./pages/Indicadores/Indicadores";
 
 import Home from "./pages/Home/Home";
 import Login from "./pages/Login/Login";
@@ -56,6 +57,7 @@ function App() {
         <Route path="internacoes" element={<Internacoes />} />
         <Route path="quartos" element={<Quartos />} />
         <Route path="historico" element={<Historico />} />
+        <Route path="indicadores" element={<Indicadores />} />
       </Route>
     </Routes>
   );
