@@ -5,11 +5,13 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -44,17 +46,29 @@ class HospitalEndpointsIntegrationTests {
     }
 
     @Test
-    @DisplayName("GET /quartos deve retornar 200 OK")
-    void deveRetornarListaDeQuartos() throws Exception {
+    @DisplayName("GET /quartos deve retornar lista e suportar filtro apenasDisponiveis=true")
+    void deveRetornarListaDeQuartosEDisponiveis() throws Exception {
         mockMvc.perform(get("/quartos"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray());
+
+        mockMvc.perform(get("/quartos?apenasDisponiveis=true"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray());
     }
 
     @Test
-    @DisplayName("GET /consultas deve retornar lista de consultas")
-    void deveRetornarListaDeConsultas() throws Exception {
+    @DisplayName("GET /consultas deve suportar filtros funcionais por profissional e ordenação de emergência por prioridade")
+    void deveRetornarListaDeConsultasComFiltrosEOrdenacao() throws Exception {
         mockMvc.perform(get("/consultas"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray());
+
+        mockMvc.perform(get("/consultas?modalidade=EMERGENCIA&ordenarPorPrioridade=true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray());
+
+        mockMvc.perform(get("/consultas?profissionalId=1&situacao=AGENDADA"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray());
     }
@@ -65,5 +79,51 @@ class HospitalEndpointsIntegrationTests {
         mockMvc.perform(get("/internacoes"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray());
+    }
+
+    @Test
+    @DisplayName("GET /indicadores deve retornar indicadores gerenciais completos")
+    void deveRetornarIndicadoresGerenciais() throws Exception {
+        mockMvc.perform(get("/indicadores"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalConsultasNoPeriodo").isNumber())
+                .andExpect(jsonPath("$.atendimentosPorModalidade").isMap())
+                .andExpect(jsonPath("$.quartos.totalQuartos").isNumber())
+                .andExpect(jsonPath("$.atendimentosPorProfissional").isArray());
+
+        mockMvc.perform(get("/indicadores/quartos"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.disponiveis").isNumber());
+
+        mockMvc.perform(get("/indicadores/atendimentos-por-modalidade"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ROTINA").isNumber());
+
+        mockMvc.perform(get("/indicadores/atendimentos-por-profissional"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray());
+    }
+
+    @Test
+    @DisplayName("POST /consultas com profissional incompatível deve retornar 422 com ProblemDetail PROFISSIONAL_INCOMPATIVEL")
+    void deveRetornarProblemDetailParaProfissionalIncompativel() throws Exception {
+        String payload = """
+                {
+                  "pacienteId": 1,
+                  "profissionalId": 1,
+                  "dataConsulta": "2027-01-15",
+                  "horario": "15:00:00",
+                  "motivo": "Teste incompatibilidade",
+                  "modalidade": "PROCEDIMENTO_CIRURGICO",
+                  "tipoCirurgia": "Cirurgia Teste",
+                  "salaCirurgica": "Sala Cirúrgica 01"
+                }
+                """;
+
+        mockMvc.perform(post("/consultas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.codigo").value("PROFISSIONAL_INCOMPATIVEL"));
     }
 }
