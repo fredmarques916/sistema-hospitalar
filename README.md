@@ -2,7 +2,7 @@
 
 > **Trabalho Prático - Programação Modular**  
 > Pontifícia Universidade Católica de Minas Gerais (PUC Minas)  
-> Bacharelado em Engenharia de Software — **Sprint 2: Implementação da API e Modelo**
+> Bacharelado em Engenharia de Software — **Sprint 3: Robustez, Exceções, Interfaces Funcionais, Indicadores e Testes**
 
 Este projeto é uma solução full-stack para gestão de atendimentos, internações, leitos hospitalares e corpo clínico, desenvolvida com arquitetura em camadas no backend (**Spring Boot 4**, **Java 25**, **SQLite**) e interface moderna e responsiva no frontend (**React 19**, **Vite**).
 
@@ -69,8 +69,21 @@ As consultas possuem transições de estado controladas:
 ### 4. Quartos e Controle de Leitos
 - Tipos de quarto: `INDIVIDUAL`, `ENFERMARIA` e `UTI`.
 - Quarto individual possui capacidade máxima de 1 paciente.
-- O sistema bloqueia internações se a capacidade máxima for atingida ou se o quarto estiver em `MANUTENCAO`.
-- Ao registrar **alta hospitalar**, a vaga no quarto é automaticamente liberada.
+- O sistema bloqueia internações se a capacidade máxima for atingida ou se o quarto estiver em `MANUTENCAO` (`QuartoSemVagasException`).
+- Um mesmo paciente não pode possuir duas internações ativas simultaneamente (`AtendimentoIndisponivelException`).
+- Ao registrar **alta hospitalar**, a vaga no quarto é automaticamente liberada e o histórico completo (entrada, saída e quarto utilizado) é preservado.
+
+### 5. Disponibilidade, Conflitos e Exceções Personalizadas (Sprint 3)
+- **Conflito de profissional**: um profissional não pode ter dois atendimentos ativos no mesmo dia e horário (`AtendimentoIndisponivelException` — HTTP `409`).
+- **Conflito de paciente**: um paciente não pode ter dois atendimentos simultâneos (`AtendimentoIndisponivelException` — HTTP `409`).
+- **Reserva de sala cirúrgica**: um procedimento cirúrgico não pode ser agendado se a sala cirúrgica já estiver reservada no mesmo período (`AtendimentoIndisponivelException` — HTTP `409`).
+- **Incompatibilidade profissional**: atendimento especializado sem especialidade compatível ou cirurgia sem cirurgião habilitado lançam `ProfissionalIncompativelException` (HTTP `422`).
+- **Quarto sem vagas**: tentativa de internação em quarto lotado ou em manutenção lança `QuartoSemVagasException` (HTTP `409`).
+
+### 6. Interfaces Funcionais, Filtragem Dinâmica e Indicadores Gerenciais (Sprint 3)
+- O pacote `com.api.domain.functional` define as interfaces funcionais `CriterioFiltro<T>`, `ClassificadorGrupo<T, K>` e `RegraValidacao<T>`, combinadas com `Comparator<T>` no motor `ProcessadorFuncional`.
+- Filtragem combinável sem métodos duplicados (por paciente, profissional, situação, modalidade, período e disponibilidade de quartos) e ordenação dinâmica de emergências por prioridade (`CRITICA` → `ALTA` → `MODERADA` → `BAIXA`).
+- Indicadores gerenciais calculados via interfaces funcionais: consultas no período, atendimentos por modalidade, quartos disponíveis/ocupados e atendimentos por profissional.
 
 ---
 
@@ -86,15 +99,20 @@ A API roda por padrão na porta `8080` com CORS liberado para o frontend (`http:
 | `POST` | `/pacientes` | Cadastra novo paciente |
 | `GET` | `/profissionais` | Lista profissionais (suporta `?categoria=` e `?especialidade=`) |
 | `POST` | `/profissionais` | Cadastra novo profissional |
-| `GET` | `/consultas` | Lista consultas (suporta `?situacao=`, `?modalidade=`, `?pacienteId=`) |
-| `POST` | `/consultas` | Agenda consulta/atendimento em qualquer modalidade |
+| `GET` | `/consultas` | Lista consultas com filtros combináveis (`?situacao=`, `?modalidade=`, `?pacienteId=`, `?profissionalId=`, `?dataInicio=`, `?dataFim=`, `?ordenarPorPrioridade=true`) |
+| `POST` | `/consultas` | Agenda consulta/atendimento com validação de conflitos e sala cirúrgica |
 | `PATCH` | `/consultas/{id}/situacao` | Atualiza situação (`CONFIRMADA`, `EM_ATENDIMENTO`, `CONCLUIDA`, `CANCELADA`, `NAO_COMPARECEU`) |
-| `GET` | `/quartos` | Lista quartos e status de ocupação |
+| `GET` | `/quartos` | Lista quartos (suporta `?situacao=`, `?tipoQuarto=`, `?apenasDisponiveis=true`) |
 | `POST` | `/quartos` | Cria novo quarto hospitalar |
 | `PATCH` | `/quartos/{id}/situacao` | Altera status (ex: colocar em manutenção) |
-| `GET` | `/internacoes` | Lista internações (suporta `?apenasAtivas=true`) |
-| `POST` | `/internacoes` | Realiza internação e ocupa leito no quarto |
+| `GET` | `/internacoes` | Lista internações (suporta `?apenasAtivas=true`, `?pacienteId=`, `?profissionalId=`) |
+| `POST` | `/internacoes` | Realiza internação, impede duplicidade simultânea e ocupa leito no quarto |
 | `PATCH` | `/internacoes/{id}/alta` | Registra alta do paciente e libera leito |
+| `GET` | `/indicadores` | Retorna resumo gerencial completo (suporta `?dataInicio=` e `?dataFim=`) |
+| `GET` | `/indicadores/consultas-periodo` | Quantidade de consultas em determinado período |
+| `GET` | `/indicadores/atendimentos-por-modalidade` | Quantidade de atendimentos agrupados por modalidade |
+| `GET` | `/indicadores/quartos` | Quantidade de quartos disponíveis, ocupados, em manutenção e taxa de ocupação |
+| `GET` | `/indicadores/atendimentos-por-profissional` | Quantidade de atendimentos agrupados por profissional |
 
 ---
 
@@ -107,10 +125,11 @@ sistema-hospitalar/
 │   │   ├── config/                    # CORS e Carga Inicial de Dados (DataInitializer)
 │   │   ├── controller/                # Controllers REST e GlobalExceptionHandler (RFC 9457)
 │   │   ├── domain/
-│   │   │   ├── exception/             # Exceções de negócio e recursos não encontrados
+│   │   │   ├── exception/             # Exceções personalizadas (AtendimentoIndisponivel, ProfissionalIncompativel, QuartoSemVagas)
+│   │   │   ├── functional/            # Interfaces funcionais (CriterioFiltro, ClassificadorGrupo, RegraValidacao, ProcessadorFuncional)
 │   │   │   ├── model/                 # Entidades JPA (Paciente, ProfissionalSaude, Consulta, etc.)
 │   │   │   ├── repository/            # Repositórios Spring Data JPA
-│   │   │   └── service/               # Serviços com todas as regras de negócio
+│   │   │   └── service/               # Serviços de domínio e IndicadoresService
 │   │   └── dto/                       # Records de Request e Response com Bean Validation
 │   ├── src/test/                      # Testes unitários de regras e testes de integração
 │   ├── pom.xml                        # Dependências Maven
@@ -185,13 +204,13 @@ cd api
 .\mvnw.cmd test
 ```
 
-O comando executará:
-- Validação de especialidade para consultas especializadas.
-- Exigência de cirurgião para procedimentos cirúrgicos.
-- Bloqueio de conclusão de cirurgia não iniciada.
-- Bloqueio de regressão de estados em consultas concluídas/canceladas.
-- Controle de capacidade máxima e liberação de leitos em internações.
-- Testes de integração de todos os endpoints HTTP via `MockMvc`.
+O comando executará **39 testes automatizados** cobrindo:
+- Validação de especialidade para consultas especializadas e exigência de cirurgião (`ProfissionalIncompativelException`).
+- Verificação de disponibilidade do profissional, impedimento de atendimentos simultâneos para o mesmo paciente e conflito de sala cirúrgica (`AtendimentoIndisponivelException`).
+- Bloqueio de conclusão de cirurgia não iniciada e de regressão de estados em consultas concluídas/canceladas/faltas.
+- Controle de capacidade máxima, bloqueio de quarto lotado/em manutenção (`QuartoSemVagasException`), impedimento de internações simultâneas para o mesmo paciente e liberação de vagas na alta.
+- Filtragem combinável, ordenação de emergências por prioridade e cálculo de indicadores gerenciais via interfaces funcionais.
+- Testes de integração de todos os endpoints HTTP (`/auth`, `/pacientes`, `/profissionais`, `/quartos`, `/consultas`, `/internacoes`, `/indicadores`) via `MockMvc`.
 
 ---
 
