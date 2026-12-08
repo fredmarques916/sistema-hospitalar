@@ -1,10 +1,14 @@
 package com.api.controller;
 
+import com.api.domain.exception.AtendimentoIndisponivelException;
 import com.api.domain.exception.BusinessRuleException;
+import com.api.domain.exception.ProfissionalIncompativelException;
+import com.api.domain.exception.QuartoSemVagasException;
 import com.api.domain.exception.ResourceNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -21,11 +25,42 @@ public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    @ExceptionHandler(AtendimentoIndisponivelException.class)
+    public ProblemDetail handleAtendimentoIndisponivelException(AtendimentoIndisponivelException ex) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        problemDetail.setTitle("Atendimento Indisponível");
+        problemDetail.setType(URI.create("https://hospital.local/erros/atendimento-indisponivel"));
+        problemDetail.setProperty("codigo", "ATENDIMENTO_INDISPONIVEL");
+        problemDetail.setProperty("timestamp", Instant.now());
+        return problemDetail;
+    }
+
+    @ExceptionHandler(ProfissionalIncompativelException.class)
+    public ProblemDetail handleProfissionalIncompativelException(ProfissionalIncompativelException ex) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(422), ex.getMessage());
+        problemDetail.setTitle("Profissional Incompatível");
+        problemDetail.setType(URI.create("https://hospital.local/erros/profissional-incompativel"));
+        problemDetail.setProperty("codigo", "PROFISSIONAL_INCOMPATIVEL");
+        problemDetail.setProperty("timestamp", Instant.now());
+        return problemDetail;
+    }
+
+    @ExceptionHandler(QuartoSemVagasException.class)
+    public ProblemDetail handleQuartoSemVagasException(QuartoSemVagasException ex) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        problemDetail.setTitle("Quarto Sem Vagas");
+        problemDetail.setType(URI.create("https://hospital.local/erros/quarto-sem-vagas"));
+        problemDetail.setProperty("codigo", "QUARTO_SEM_VAGAS");
+        problemDetail.setProperty("timestamp", Instant.now());
+        return problemDetail;
+    }
+
     @ExceptionHandler(BusinessRuleException.class)
     public ProblemDetail handleBusinessRuleException(BusinessRuleException ex) {
-        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage());
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(422), ex.getMessage());
         problemDetail.setTitle("Regra de Negócio Violada");
         problemDetail.setType(URI.create("https://hospital.local/erros/regra-de-negocio"));
+        problemDetail.setProperty("codigo", "REGRA_DE_NEGOCIO");
         problemDetail.setProperty("timestamp", Instant.now());
         return problemDetail;
     }
@@ -55,7 +90,7 @@ public class GlobalExceptionHandler {
         problemDetail.setType(URI.create("https://hospital.local/erros/validacao"));
 
         Map<String, String> erros = new HashMap<>();
-        ex.getBindingResult().getFieldErrors().forEach(error -> 
+        ex.getBindingResult().getFieldErrors().forEach(error ->
             erros.put(error.getField(), error.getDefaultMessage())
         );
         problemDetail.setProperty("camposInvalidos", erros);
