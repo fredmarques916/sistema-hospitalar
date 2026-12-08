@@ -113,6 +113,7 @@ public class DataInitializer {
             // Procedimento Cirúrgico (com Dr. Fernando)
             Consulta cCirurgia = new Consulta(p1, cirurgiao, LocalDate.now().plusDays(5), LocalTime.of(8, 0), "Apendicectomia laparoscópica programada", ModalidadeAtendimento.PROCEDIMENTO_CIRURGICO);
             cCirurgia.setTipoCirurgia("Apendicectomia");
+            cCirurgia.setSalaCirurgica("Sala Cirúrgica 01");
             cCirurgia.setDescricaoProcedimento("Remoção de apêndice via videolaparoscopia");
             cCirurgia.setDataHoraPrevista(LocalDateTime.of(LocalDate.now().plusDays(5), LocalTime.of(8, 0)));
             cCirurgia.setObservacoesPreOperatorias("Jejum de 8 horas prévio. Risco cirúrgico grau I.");

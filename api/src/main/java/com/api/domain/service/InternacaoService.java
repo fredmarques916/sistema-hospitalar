@@ -1,6 +1,9 @@
 package com.api.domain.service;
 
+import com.api.domain.exception.AtendimentoIndisponivelException;
 import com.api.domain.exception.ResourceNotFoundException;
+import com.api.domain.functional.CriterioFiltro;
+import com.api.domain.functional.ProcessadorFuncional;
 import com.api.domain.model.Internacao;
 import com.api.domain.model.Paciente;
 import com.api.domain.model.ProfissionalSaude;
@@ -13,11 +16,15 @@ import com.api.dto.response.InternacaoResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Comparator;
 import java.util.List;
 
 @Service
 @Transactional(readOnly = true)
 public class InternacaoService {
+
+    public static final Comparator<Internacao> POR_ENTRADA_RECENTE = Comparator
+            .comparing(Internacao::getDataEntrada, Comparator.nullsLast(Comparator.reverseOrder()));
 
     private final InternacaoRepository internacaoRepository;
     private final PacienteService pacienteService;
@@ -37,16 +44,33 @@ public class InternacaoService {
         this.quartoRepository = quartoRepository;
     }
 
-    public List<InternacaoResponse> listarTodas(Boolean apenasAtivas, Long pacienteId) {
-        List<Internacao> lista;
-        if (Boolean.TRUE.equals(apenasAtivas)) {
-            lista = internacaoRepository.findByAtivaTrue();
-        } else if (pacienteId != null) {
-            lista = internacaoRepository.findByPacienteId(pacienteId);
-        } else {
-            lista = internacaoRepository.findAll();
-        }
+    /**
+     * Consulta genérica baseada em interfaces funcionais para filtragem e ordenação dinâmicas.
+     */
+    public List<InternacaoResponse> consultar(CriterioFiltro<Internacao> criterio, Comparator<Internacao> ordenador) {
+        List<Internacao> lista = ProcessadorFuncional.filtrarEOrdenar(
+                internacaoRepository.findAll(),
+                criterio,
+                ordenador
+        );
         return lista.stream().map(InternacaoResponse::from).toList();
+    }
+
+    public List<InternacaoResponse> listarTodas(Boolean apenasAtivas, Long pacienteId, Long profissionalId) {
+        CriterioFiltro<Internacao> criterio = CriterioFiltro.sempreVerdadeiro();
+
+        if (Boolean.TRUE.equals(apenasAtivas)) {
+            criterio = criterio.e(Internacao::isAtiva);
+        }
+        if (pacienteId != null) {
+            criterio = criterio.e(i -> i.getPaciente() != null && pacienteId.equals(i.getPaciente().getId()));
+        }
+        if (profissionalId != null) {
+            criterio = criterio.e(i -> i.getProfissionalResponsavel() != null
+                    && profissionalId.equals(i.getProfissionalResponsavel().getId()));
+        }
+
+        return consultar(criterio, POR_ENTRADA_RECENTE);
     }
 
     public InternacaoResponse buscarPorId(Long id) {
@@ -63,6 +87,16 @@ public class InternacaoService {
         Paciente paciente = pacienteService.buscarEntidadePorId(request.pacienteId());
         ProfissionalSaude profissional = profissionalService.buscarEntidadePorId(request.profissionalId());
         Quarto quarto = quartoService.buscarEntidadePorId(request.quartoId());
+
+        boolean pacienteJaInternado = ProcessadorFuncional.existe(
+                internacaoRepository.findByPacienteId(paciente.getId()),
+                Internacao::isAtiva
+        );
+        if (pacienteJaInternado) {
+            throw new AtendimentoIndisponivelException(
+                    "O paciente " + paciente.getNome() + " já possui uma internação ativa. Registre a alta antes de uma nova internação."
+            );
+        }
 
         Internacao internacao = new Internacao(
                 paciente,
@@ -93,4 +127,3 @@ public class InternacaoService {
         return InternacaoResponse.from(salva);
     }
 }
-

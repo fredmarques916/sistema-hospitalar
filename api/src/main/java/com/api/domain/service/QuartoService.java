@@ -2,6 +2,8 @@ package com.api.domain.service;
 
 import com.api.domain.exception.BusinessRuleException;
 import com.api.domain.exception.ResourceNotFoundException;
+import com.api.domain.functional.CriterioFiltro;
+import com.api.domain.functional.ProcessadorFuncional;
 import com.api.domain.model.Quarto;
 import com.api.domain.model.enums.SituacaoQuarto;
 import com.api.domain.model.enums.TipoQuarto;
@@ -11,11 +13,15 @@ import com.api.dto.response.QuartoResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Comparator;
 import java.util.List;
 
 @Service
 @Transactional(readOnly = true)
 public class QuartoService {
+
+    public static final Comparator<Quarto> POR_NUMERO = Comparator
+            .comparing(Quarto::getNumeroIdentificacao, Comparator.nullsLast(Comparator.naturalOrder()));
 
     private final QuartoRepository quartoRepository;
 
@@ -23,16 +29,32 @@ public class QuartoService {
         this.quartoRepository = quartoRepository;
     }
 
-    public List<QuartoResponse> listarTodos(SituacaoQuarto situacao, TipoQuarto tipoQuarto) {
-        List<Quarto> lista;
+    /**
+     * Consulta genérica baseada em interfaces funcionais para filtragem e ordenação dinâmicas.
+     */
+    public List<QuartoResponse> consultar(CriterioFiltro<Quarto> criterio, Comparator<Quarto> ordenador) {
+        List<Quarto> filtrados = ProcessadorFuncional.filtrarEOrdenar(
+                quartoRepository.findAll(),
+                criterio,
+                ordenador
+        );
+        return filtrados.stream().map(QuartoResponse::from).toList();
+    }
+
+    public List<QuartoResponse> listarTodos(SituacaoQuarto situacao, TipoQuarto tipoQuarto, Boolean apenasDisponiveis) {
+        CriterioFiltro<Quarto> criterio = CriterioFiltro.sempreVerdadeiro();
+
         if (situacao != null) {
-            lista = quartoRepository.findBySituacao(situacao);
-        } else if (tipoQuarto != null) {
-            lista = quartoRepository.findByTipoQuarto(tipoQuarto);
-        } else {
-            lista = quartoRepository.findAll();
+            criterio = criterio.e(q -> q.getSituacao() == situacao);
         }
-        return lista.stream().map(QuartoResponse::from).toList();
+        if (tipoQuarto != null) {
+            criterio = criterio.e(q -> q.getTipoQuarto() == tipoQuarto);
+        }
+        if (Boolean.TRUE.equals(apenasDisponiveis)) {
+            criterio = criterio.e(Quarto::verificarDisponibilidade);
+        }
+
+        return consultar(criterio, POR_NUMERO);
     }
 
     public QuartoResponse buscarPorId(Long id) {
@@ -71,7 +93,7 @@ public class QuartoService {
         }
 
         if (request.capacidadeMaxima() < quarto.getQuantidadeOcupantes()) {
-            throw new BusinessRuleException("A nova capacidade máxima (" + request.capacidadeMaxima() 
+            throw new BusinessRuleException("A nova capacidade máxima (" + request.capacidadeMaxima()
                     + ") não pode ser menor que o número atual de pacientes internados (" + quarto.getQuantidadeOcupantes() + ").");
         }
 
@@ -91,6 +113,9 @@ public class QuartoService {
             throw new BusinessRuleException("Não é possível colocar em manutenção um quarto com pacientes internados.");
         }
         quarto.setSituacao(novaSituacao);
+        if (novaSituacao != SituacaoQuarto.MANUTENCAO) {
+            quarto.atualizarSituacao();
+        }
         quartoRepository.save(quarto);
     }
 
@@ -103,4 +128,3 @@ public class QuartoService {
         quartoRepository.delete(quarto);
     }
 }
-

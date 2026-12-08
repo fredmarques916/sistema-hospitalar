@@ -25,8 +25,9 @@ public class QuartoController {
     @GetMapping
     public ResponseEntity<List<QuartoResponse>> listarTodos(
             @RequestParam(required = false) SituacaoQuarto situacao,
-            @RequestParam(required = false) TipoQuarto tipoQuarto) {
-        return ResponseEntity.ok(quartoService.listarTodos(situacao, tipoQuarto));
+            @RequestParam(required = false) TipoQuarto tipoQuarto,
+            @RequestParam(required = false) Boolean apenasDisponiveis) {
+        return ResponseEntity.ok(quartoService.listarTodos(situacao, tipoQuarto, apenasDisponiveis));
     }
 
     @GetMapping("/{id}")
@@ -57,4 +58,3 @@ public class QuartoController {
         return ResponseEntity.noContent().build();
     }
 }
-

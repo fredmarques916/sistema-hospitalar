@@ -37,6 +37,7 @@ public record ConsultaRequest(
 
     // Para Procedimento Cirúrgico
     String tipoCirurgia,
+    String salaCirurgica,
     String descricaoProcedimento,
     LocalDateTime dataHoraPrevista,
     String observacoesPreOperatorias,

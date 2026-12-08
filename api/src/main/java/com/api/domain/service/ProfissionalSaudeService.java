@@ -2,6 +2,8 @@ package com.api.domain.service;
 
 import com.api.domain.exception.BusinessRuleException;
 import com.api.domain.exception.ResourceNotFoundException;
+import com.api.domain.functional.CriterioFiltro;
+import com.api.domain.functional.ProcessadorFuncional;
 import com.api.domain.model.ProfissionalSaude;
 import com.api.domain.model.enums.CategoriaProfissional;
 import com.api.domain.repository.ProfissionalSaudeRepository;
@@ -10,6 +12,7 @@ import com.api.dto.response.ProfissionalSaudeResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Comparator;
 import java.util.List;
 
 @Service
@@ -22,16 +25,26 @@ public class ProfissionalSaudeService {
         this.profissionalRepository = profissionalRepository;
     }
 
+    public List<ProfissionalSaudeResponse> consultar(CriterioFiltro<ProfissionalSaude> criterio,
+                                                     Comparator<ProfissionalSaude> ordenador) {
+        List<ProfissionalSaude> filtrados = ProcessadorFuncional.filtrarEOrdenar(
+                profissionalRepository.findAll(),
+                criterio,
+                ordenador
+        );
+        return filtrados.stream().map(ProfissionalSaudeResponse::from).toList();
+    }
+
     public List<ProfissionalSaudeResponse> listarTodos(CategoriaProfissional categoria, String especialidade) {
-        List<ProfissionalSaude> lista;
+        CriterioFiltro<ProfissionalSaude> criterio = CriterioFiltro.sempreVerdadeiro();
         if (categoria != null) {
-            lista = profissionalRepository.findByCategoria(categoria);
-        } else if (especialidade != null && !especialidade.trim().isEmpty()) {
-            lista = profissionalRepository.findByEspecialidadeIgnoreCase(especialidade.trim());
-        } else {
-            lista = profissionalRepository.findAll();
+            criterio = criterio.e(p -> p.getCategoria() == categoria);
         }
-        return lista.stream().map(ProfissionalSaudeResponse::from).toList();
+        if (especialidade != null && !especialidade.trim().isEmpty()) {
+            String alvo = especialidade.trim();
+            criterio = criterio.e(p -> p.getEspecialidade() != null && p.getEspecialidade().equalsIgnoreCase(alvo));
+        }
+        return consultar(criterio, Comparator.comparing(ProfissionalSaude::getNome, Comparator.nullsLast(String::compareToIgnoreCase)));
     }
 
     public ProfissionalSaudeResponse buscarPorId(Long id) {
