@@ -216,7 +216,7 @@ cd api
 .\mvnw.cmd test
 ```
 
-O comando executará **40 testes automatizados** cobrindo:
+O comando executará **44 testes automatizados** cobrindo:
 - Validação de especialidade para consultas especializadas e exigência de cirurgião (`ProfissionalIncompativelException`).
 - Verificação de disponibilidade do profissional, impedimento de atendimentos simultâneos para o mesmo paciente e conflito de sala cirúrgica (`AtendimentoIndisponivelException`).
 - Bloqueio de conclusão de cirurgia não iniciada e de regressão de estados em consultas concluídas/canceladas/faltas.
