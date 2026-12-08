@@ -126,4 +126,15 @@ class HospitalEndpointsIntegrationTests {
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.codigo").value("PROFISSIONAL_INCOMPATIVEL"));
     }
+
+    @Test
+    @DisplayName("GET /pacientes/1/historico deve retornar histórico médico consolidado do paciente")
+    void deveRetornarHistoricoMedicoConsolidadoDoPaciente() throws Exception {
+        mockMvc.perform(get("/pacientes/1/historico"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paciente.id").value(1))
+                .andExpect(jsonPath("$.consultas").isArray())
+                .andExpect(jsonPath("$.internacoes").isArray())
+                .andExpect(jsonPath("$.informacoesRelevantes").isArray());
+    }
 }

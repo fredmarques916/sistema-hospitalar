@@ -2,6 +2,7 @@ package com.api.controller;
 
 import com.api.domain.service.PacienteService;
 import com.api.dto.request.PacienteRequest;
+import com.api.dto.response.HistoricoMedicoResponse;
 import com.api.dto.response.PacienteResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -28,6 +29,11 @@ public class PacienteController {
     @GetMapping("/{id}")
     public ResponseEntity<PacienteResponse> buscarPorId(@PathVariable Long id) {
         return ResponseEntity.ok(pacienteService.buscarPorId(id));
+    }
+
+    @GetMapping("/{id}/historico")
+    public ResponseEntity<HistoricoMedicoResponse> consultarHistoricoMedico(@PathVariable Long id) {
+        return ResponseEntity.ok(pacienteService.consultarHistoricoMedico(id));
     }
 
     @PostMapping
