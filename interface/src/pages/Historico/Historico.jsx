@@ -44,16 +44,17 @@ function Historico() {
   async function selecionarPaciente(id, lista = pacientes) {
     const p = lista.find((item) => item.id.toString() === id.toString());
     setPacienteAtual(p || null);
+    setMensagemErro("");
 
     try {
-      const [consultas, internacoes] = await Promise.all([
-        api.getConsultas(`pacienteId=${id}`),
-        api.getInternacoes(`pacienteId=${id}`)
-      ]);
-      setConsultasPaciente(consultas || []);
-      setInternacoesPaciente(internacoes || []);
+      const historico = await api.getHistoricoPaciente(id);
+      if (historico?.paciente) {
+        setPacienteAtual(historico.paciente);
+      }
+      setConsultasPaciente(historico?.consultas || []);
+      setInternacoesPaciente(historico?.internacoes || []);
     } catch (err) {
-      console.error(err);
+      setMensagemErro(err.message || "Não foi possível carregar o histórico médico do paciente.");
     }
   }
 

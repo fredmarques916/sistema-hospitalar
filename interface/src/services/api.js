@@ -69,6 +69,7 @@ export const api = {
   // ==========================================
   getPacientes: () => request("/pacientes"),
   getPacienteById: (id) => request(`/pacientes/${id}`),
+  getHistoricoPaciente: (id) => request(`/pacientes/${id}/historico`),
   createPaciente: (pacienteData) =>
     request("/pacientes", {
       method: "POST",
