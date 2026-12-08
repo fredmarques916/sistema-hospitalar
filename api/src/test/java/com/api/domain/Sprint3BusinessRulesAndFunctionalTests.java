@@ -1,6 +1,7 @@
 package com.api.domain;
 
 import com.api.domain.exception.AtendimentoIndisponivelException;
+import com.api.domain.exception.BusinessRuleException;
 import com.api.domain.exception.ProfissionalIncompativelException;
 import com.api.domain.exception.QuartoSemVagasException;
 import com.api.domain.functional.CriterioFiltro;
@@ -23,6 +24,7 @@ import com.api.domain.service.ProfissionalSaudeService;
 import com.api.domain.service.QuartoService;
 import com.api.dto.request.ConsultaRequest;
 import com.api.dto.request.InternacaoRequest;
+import com.api.dto.request.QuartoRequest;
 import com.api.dto.request.RegistrarAltaRequest;
 import com.api.dto.response.AtendimentoPorProfissionalResponse;
 import com.api.dto.response.ConsultaResponse;
@@ -429,6 +431,17 @@ class Sprint3BusinessRulesAndFunctionalTests {
         assertEquals(1, disponiveis.size());
         assertEquals(102, disponiveis.get(0).numeroIdentificacao());
         assertTrue(disponiveis.get(0).disponivel());
+    }
+
+    @Test
+    @DisplayName("Não deve permitir atualizar quarto individual para capacidade maior que uma vaga")
+    void deveImpedirAumentoDeCapacidadeDeQuartoIndividual() {
+        when(quartoRepository.findById(100L)).thenReturn(Optional.of(quartoIndividual));
+
+        QuartoRequest request = new QuartoRequest(101, 1, 2, TipoQuarto.INDIVIDUAL);
+
+        assertThrows(BusinessRuleException.class, () -> quartoService.atualizar(100L, request));
+        assertEquals(1, quartoIndividual.getCapacidadeMaxima());
     }
 
     @Test
